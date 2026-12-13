@@ -230,6 +230,52 @@ raise ValueError(f"Unknown {param} {value!r}.{hint}")
 zod's enum errors already list the valid options ("expected one of ..."), which passes
 C005 with no change; a custom validator or a lookup by name usually needs this.
 
+## Servers over data (databases, query engines, analytics)
+
+The model needs to know what it can ask for before it asks. Each of these saves one or
+more exploratory calls:
+
+- **Inspect returns values, not only types.** For a categorical column or field, list
+  its distinct values (or the most common ones with a count); for numbers and dates,
+  the sampled range. A model that sees `"status": open | closed | archived` never
+  queries `status = 'Open'`.
+- **Units and encodings in the description.** "Pre-tax order amount, in integer cents",
+  not "amount". Money in cents and timestamps in UTC are the classic silent errors.
+- **Business rules where the field is.** "Revenue means `net_sales` unless the user asks
+  for gross" belongs on the measure, and the current incomplete period belongs on the
+  time field, not in a wiki the model never reads.
+- **Quiet errors become warnings in the result.** A query that is valid but misleading
+  (a per-store total repeated across a per-category breakdown, a partial current month)
+  returns its rows plus a `warnings` field that says what happened. An error is loud; a
+  wrong number is not.
+- **One search over everything.** A search tool that returns tables, columns, measures
+  and stored notes in one ranked list (best match first, a short description each) beats
+  one list tool per kind.
+
+## Feedback tool (on request)
+
+```json
+{
+  "name": "report_feedback",
+  "description": "Tell the maintainers about friction: a question you could not answer, docs that misled you, a result that looked wrong, or a workaround you used. Call it at the end of a task when any of that happened. Returns an id.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "user_question": { "type": "string", "description": "The user's request, in their words." },
+      "category": { "type": "string", "enum": ["unclear_docs", "missing_data", "wrong_result", "tool_error", "other"], "description": "What kind of friction." },
+      "related": { "type": "array", "items": { "type": "string" }, "description": "Tools, tables or fields involved, e.g. [\"orders.net_sales\"]." },
+      "body": { "type": "string", "description": "What happened and what you did about it." }
+    },
+    "required": ["category", "body"],
+    "additionalProperties": false
+  }
+}
+```
+
+Add one sentence to the instructions: "If you hit friction or work around something,
+call report_feedback before you finish." Store reports where the maintainers read them;
+they are user content, so treat them as private.
+
 ## Client-compatibility fixes (mcp-lint)
 
 Verify the claim for the client first (`mcp-lint.md`). Then, on the **input** schema:

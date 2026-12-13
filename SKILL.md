@@ -171,6 +171,14 @@ claims as claims with the client named; verify one before calling it a defect.
 picks the wrong one; an undocumented parameter means it invents a value. Read
 `references/rules.md` for any rule you need to explain precisely.
 
+**What the model actually sees in Claude Code.** With tool search on (the default), the
+first request carries the server instructions and the bare tool names, no descriptions;
+a description arrives only when ToolSearch matches it, and ToolSearch matches on
+description text. So in that client the instructions and the names decide whether a tool
+is found, and a description's first sentence decides whether a search hits it. Weigh
+I001/I002, N-rules and vague first sentences accordingly (measured by capturing the
+client's API requests; re-check on a client update).
+
 **Field evidence from transcripts.** Static grading sees the catalog; transcripts show
 what models did with it. If the server has been used in Claude Code, run:
 
@@ -344,6 +352,13 @@ Offer, do not run:
   server's tools are pre-approved for the run and **really execute**, and it costs real
   usage (tens of cents per task). Get consent and a task from the user; pick tasks that
   read rather than write.
+- **A feedback tool** (a design change, so only on request): a `report_feedback` tool
+  (question, category such as `unclear_docs`/`missing_data`/`wrong_result`, related
+  tools or entities, free text) plus one line in the instructions asking the model to
+  call it when it hits friction or works around something. Agents mostly follow such a
+  line. It gives the server's maintainers the same field evidence as the transcripts,
+  from every client, not only Claude Code. Shape in `references/fix-patterns.md`.
+
 `mcpgrade serve` also runs mcpgrade itself as an MCP server, if grading other servers
 should become an always-available tool rather than a skill invocation.
 
