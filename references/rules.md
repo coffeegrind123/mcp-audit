@@ -1,10 +1,10 @@
-# mcpgrade rule reference (fork v0.5.0-fork.5)
+# mcpgrade rule reference (fork v0.5.0-fork.6)
 
 Load this when you need to explain a specific finding precisely, or decide whether a
 rule is worth fixing on a given server. Client-compatibility rules (mcp-lint) are in
 `mcp-lint.md`.
 
-The skill pins the fork `github:coffeegrind123/mcpgrade#v0.5.0-fork.5` (upstream
+The skill pins the fork `github:coffeegrind123/mcpgrade#v0.5.0-fork.6` (upstream
 `mcpgrade@0.4.0` plus the rules below marked *fork*). Regenerate after any version bump —
 rule IDs and severities are not stable across versions:
 

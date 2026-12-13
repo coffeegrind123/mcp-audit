@@ -12,7 +12,7 @@ An MCP server can be 100% spec-compliant and still unusable by a model. The spec
 governs transport; nothing in it makes a model pick the right tool, fill arguments
 correctly, or decline when no tool fits. Two pinned tools cover the two remaining axes:
 
-- **mcpgrade fork — `github:coffeegrind123/mcpgrade#v0.5.0-fork.5`**: agent usability.
+- **mcpgrade fork — `github:coffeegrind123/mcpgrade#v0.5.0-fork.6`**: agent usability.
   Upstream 0.4.0 plus per-tool exceptions, server instructions/resources/prompts, and a
   **code-mode profile** that grades a code-first server (code tool + batch tool +
   searchable API) on what it needs instead of pushing it toward many small tools. It also
@@ -26,7 +26,7 @@ Grades and rule IDs shift between versions, so the pins are what make a before/a
 comparison meaningful. On a bump, re-run `rules` (mcpgrade) and re-read mcp-lint's rules,
 then reconcile `references/rules.md` and `references/mcp-lint.md`.
 
-Below, `MCPGRADE` means `npx -y github:coffeegrind123/mcpgrade#v0.5.0-fork.5` and
+Below, `MCPGRADE` means `npx -y github:coffeegrind123/mcpgrade#v0.5.0-fork.6` and
 `MCPLINT` means `npx -y mcp-lint@1.0.4`.
 
 ## Inputs
