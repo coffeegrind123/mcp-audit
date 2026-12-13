@@ -220,6 +220,16 @@ reaches:
   Near 100% on small well-documented catalogs, but roughly a coin flip on large fuzzy
   ones. Half the time it "finds" a plausible tool and calls it.
 
-That second number is the one to worry about. An agent that acts when it should do
+Two more sources see what the rules cannot (both in SKILL.md):
+
+- **Transcripts** (`scripts/transcripts.py`): what models did with the server in real
+  sessions: errors repeated without self-correction, unknown names without a hint,
+  precondition errors.
+- **A real-client smoke test** (`scripts/smoke.py`): one task through Claude Code
+  itself, where the model starts from tool names and instructions and loads
+  descriptions through ToolSearch. `--eval` cannot show that: it sends the whole
+  catalog.
+
+The refusal rate is the one to worry about. An agent that acts when it should do
 nothing is the most dangerous failure mode available, and a clean static report does
 not rule it out.

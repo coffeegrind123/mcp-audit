@@ -1,6 +1,6 @@
 ---
 name: mcp-audit
-description: "Audit an MCP server for agent usability — not spec compliance — with mcpgrade (a fork with a code-mode profile), plus client compatibility with mcp-lint, then fix what they find and prove the grade moved. Grades tool and parameter descriptions, name collisions, schema design, token cost, server instructions, and for code-first servers whether a model can write a working program or batch; checks which clients (Claude, Cursor, Gemini, OpenAI, ...) accept the schemas; maps findings back to source, applies fixes, and re-scans. Use when the user wants to audit, grade, lint, or score an MCP server, asks why a model picks the wrong tool or hallucinates arguments or ignores a tool, or mentions mcpgrade, missing tool descriptions, or MCP catalog bloat. Examples: 'audit my MCP server', 'run mcpgrade', 'grade the browser server', 'why does it call the wrong tool', 'my tools have no parameter descriptions', 'is my MCP server usable by an agent'."
+description: "Audit an MCP server for agent usability — not spec compliance — with mcpgrade (a fork with a code-mode profile), plus client compatibility with mcp-lint, then fix what they find and prove the grade moved. Grades tool and parameter descriptions, name collisions, schema design, token cost, server instructions, and for code-first servers whether a model can write a working program or batch; checks which clients (Claude, Cursor, Gemini, OpenAI, ...) accept the schemas; checks session transcripts and a real-client run, maps findings back to source, applies fixes, and re-scans. Use when the user wants to audit, grade, lint, or score an MCP server, asks why a model picks the wrong tool or hallucinates arguments or ignores a tool, or mentions mcpgrade, missing tool descriptions, or MCP catalog bloat. Examples: 'audit my MCP server', 'run mcpgrade', 'grade the browser server', 'why does it call the wrong tool', 'my tools have no parameter descriptions', 'is my MCP server usable by an agent'."
 allowed-tools: Read Write Edit Glob Grep AskUserQuestion Bash(npx:*) Bash(python3:*) Bash(jq:*) Bash(timeout:*) Bash(grep:*) Bash(diff:*) Bash(git status:*) Bash(git diff:*) Bash(git restore:*)
 when_to_use: "Use when auditing or improving how usable an MCP server is TO A MODEL, or when diagnosing wrong-tool / bad-argument / no-refusal behaviour that traces back to a tool catalog. Examples: 'the agent keeps inventing argument values', 'score my tool descriptions'. Do NOT use for MCP protocol/transport debugging (handshake, JSON-RPC framing, capability negotiation) — that is compliance, a different axis."
 argument-hint: "[server name | command | http url | snapshot.json]"
@@ -171,8 +171,31 @@ claims as claims with the client named; verify one before calling it a defect.
 picks the wrong one; an undocumented parameter means it invents a value. Read
 `references/rules.md` for any rule you need to explain precisely.
 
-**Success criteria**: User has the grade, the category breakdown, and a tally
-ordered by leverage.
+**Field evidence from transcripts.** Static grading sees the catalog; transcripts show
+what models did with it. If the server has been used in Claude Code, run:
+
+```bash
+timeout 600 python3 ~/.claude/skills/mcp-audit/scripts/transcripts.py <server> --days 30 > field.txt
+```
+
+It pairs every `mcp__<server>__*` call with its result across the session transcripts
+(subagents included) and reports per tool: calls, errors, **repeated** (the same error
+twice in a row: the model did not self-correct), **corrected**, unknown-name errors and
+how many suggested a value, and calls the client refused (user declined, permission,
+hook; not counted as errors). Read it as:
+
+| Pattern | Usual cause | Fix class (step 5) |
+|---|---|---|
+| repeated errors | the constraint lives only in the server's check, or the error does not say what to change | schema (`minimum`/`maximum`/`enum`), then the error text |
+| unknown name, no suggestion | an error that names what is wrong but not what is right | behaviour (C005 pattern) |
+| precondition errors ("not started", "no page loaded") | the order of calls is unstated | additive (instructions, description) |
+| one tool's error rate far above the rest | a description that invites the wrong use | additive |
+
+Transcripts hold user data (prompts, arguments, page contents): report counts and short
+error texts, never paste raw arguments into anything that leaves the machine.
+
+**Success criteria**: User has the grade, the category breakdown, a tally ordered by
+leverage, and, where transcripts exist, the field tally with its top patterns.
 
 ### 4. Locate the source
 
@@ -281,6 +304,10 @@ editing the wrong tree, a schema built from something other than what you edited
 a stale build/`__pycache__` artifact. Do not report a fix as successful without the
 second number.
 
+If a smoke test ran in step 7 before the fix, run the same task again and report
+server calls to first success and errors, before and after. Transcript numbers only move
+once the fixed server has been used for a while; say so rather than re-running them.
+
 **Success criteria**: A second measured grade, stated next to the first.
 
 ### 7. Offer the gate and the deeper checks
@@ -304,7 +331,20 @@ Offer, do not run:
   reaching for a plausible-looking tool. Static rules cannot see it, and it is the
   most dangerous failure mode: an agent acting when it should do nothing.
 
+- **Real-client smoke test** — one task the user actually gives, through Claude Code
+  itself, so deferred loading, ToolSearch and the client's cuts are all in play (unlike
+  `--eval`, which hands the model the full catalog):
+
+  ```bash
+  timeout 600 python3 ~/.claude/skills/mcp-audit/scripts/smoke.py --server <server> "<a real task>"
+  ```
+
+  Prints the call sequence with errors, server calls to the first success, turns, cost
+  and the answer; `--tool-search off` repeats it with every tool sent up front. The
+  server's tools are pre-approved for the run and **really execute**, and it costs real
+  usage (tens of cents per task). Get consent and a task from the user; pick tasks that
+  read rather than write.
 `mcpgrade serve` also runs mcpgrade itself as an MCP server, if grading other servers
 should become an always-available tool rather than a skill invocation.
 
-**Success criteria**: User knows the three options and their costs.
+**Success criteria**: User knows the options and their costs.

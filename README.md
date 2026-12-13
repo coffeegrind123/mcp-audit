@@ -65,6 +65,9 @@ deferrals — three breaking renames and the catalog-size rules.
 | `references/rules.md` | The mcpgrade fork's rules, profiles and exceptions, what each costs you, and what static analysis cannot see. |
 | `references/mcp-lint.md` | Running mcp-lint safely, its output, triage, and its overlap with mcpgrade. |
 | `references/fix-patterns.md` | Per-framework fix patterns (FastMCP, zod, raw JSON Schema, OpenAPI), compatibility fixes, and the traps. |
+| `scripts/transcripts.py` | Field evidence: per-tool errors, repeated errors and missing hints from Claude Code session transcripts. |
+| `scripts/smoke.py` | One real task through Claude Code against the server: call sequence, errors, calls to success, cost. |
+| `tests/` | Self-checks for both scripts: `python3 tests/test_transcripts.py`, `python3 tests/test_smoke.py`. |
 
 ## Traps it encodes
 
