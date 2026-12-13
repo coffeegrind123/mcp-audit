@@ -198,6 +198,38 @@ away on the next build. Fix the OpenAPI source (`description` on each parameter 
 schema property) and regenerate. If the spec genuinely has none, the generator config
 is the place to inject them — not the artifact.
 
+## Output size (S009 / P010)
+
+Give the model a way to ask for less, and make a cut visible:
+
+```json
+"limit": { "type": "integer", "minimum": 1, "default": 50, "description": "Most rows to return (default 50). A truncated result has truncated: true and a next_cursor." },
+"cursor": { "type": "string", "description": "next_cursor from the previous page; omit for the first page." }
+```
+
+- **Default to today's size or larger.** A new `limit` that defaults below what the tool
+  returns now silently drops results for every existing caller.
+- **Say what truncation looks like** in the description, so the model knows to page or
+  narrow the query: "At most 50 rows by default; a truncated result says so and gives
+  next_cursor."
+- **Code tools (P010):** state the output cap where the limits are already stated —
+  "output over 100 KB is truncated and says so" — or take `max_output_chars`.
+
+## "Did you mean" errors (C005)
+
+On an unknown value from a known set (an enum, a table, a method), return the closest
+existing ones in the error. Plain edit distance is enough:
+
+```python
+import difflib
+close = difflib.get_close_matches(value, known, n=3, cutoff=0.6)
+hint = f' Did you mean {", ".join(repr(c) for c in close)}?' if close else f" Valid: {', '.join(sorted(known)[:20])}."
+raise ValueError(f"Unknown {param} {value!r}.{hint}")
+```
+
+zod's enum errors already list the valid options ("expected one of ..."), which passes
+C005 with no change; a custom validator or a lookup by name usually needs this.
+
 ## Client-compatibility fixes (mcp-lint)
 
 Verify the claim for the client first (`mcp-lint.md`). Then, on the **input** schema:

@@ -12,18 +12,21 @@ An MCP server can be 100% spec-compliant and still unusable by a model. The spec
 governs transport; nothing in it makes a model pick the right tool, fill arguments
 correctly, or decline when no tool fits. Two pinned tools cover the two remaining axes:
 
-- **mcpgrade fork — `github:coffeegrind123/mcpgrade#v0.5.0-fork.4`**: agent usability.
+- **mcpgrade fork — `github:coffeegrind123/mcpgrade#v0.5.0-fork.5`**: agent usability.
   Upstream 0.4.0 plus per-tool exceptions, server instructions/resources/prompts, and a
   **code-mode profile** that grades a code-first server (code tool + batch tool +
-  searchable API) on what it needs instead of pushing it toward many small tools. Installs
-  from a release tag that carries its built `dist/`; nothing compiles locally.
+  searchable API) on what it needs instead of pushing it toward many small tools. It also
+  grades against measured client limits (what a client cuts from instructions and
+  descriptions), checks that list and code tools cap their output, and with `--probe` tests
+  "did you mean" errors. Installs from a release tag that carries its built `dist/`;
+  nothing compiles locally.
 - **`mcp-lint@1.0.4`**: client compatibility — which clients accept the schemas.
 
 Grades and rule IDs shift between versions, so the pins are what make a before/after
 comparison meaningful. On a bump, re-run `rules` (mcpgrade) and re-read mcp-lint's rules,
 then reconcile `references/rules.md` and `references/mcp-lint.md`.
 
-Below, `MCPGRADE` means `npx -y github:coffeegrind123/mcpgrade#v0.5.0-fork.4` and
+Below, `MCPGRADE` means `npx -y github:coffeegrind123/mcpgrade#v0.5.0-fork.5` and
 `MCPLINT` means `npx -y mcp-lint@1.0.4`.
 
 ## Inputs
@@ -138,6 +141,11 @@ one is the fastest way to a `TypeError`:
 gets the wrong rules; correct it with `"roles"` in `.mcpgraderc.json` and re-scan.
 `snapshot.notes` lists anything the scan could not read (a failed resources/prompts list).
 
+I002, D008 and T006 grade against what a client keeps. The defaults are Claude Code's
+(measured: instructions and directly sent descriptions are cut at 4,096 characters;
+parameter descriptions never). If the user targets another client, ask, and set
+`"clientLimits"` in `.mcpgraderc.json` rather than reading these findings as universal.
+
 ```bash
 python3 -c "
 import json,collections
@@ -200,7 +208,10 @@ and the traps that waste time.
 Confirm before editing, and keep the classes separate, because they carry very
 different risk:
 
-**Additive (safe — text only, no behaviour change):** D001, D002, D004, D005, D007.
+**Additive (safe — text only, no behaviour change):** D001, D002, D004, D005, D007,
+D008, I002, T006, P011, and P010 when the cap already exists and only needs stating. For
+D008/I002, front-load what/when/returns and move detail into parameter descriptions,
+which clients never cut.
 This is the bulk of the score. Every parameter gets a description stating meaning,
 format, and one example value; every tool description answers what it does, when to
 use it, and what it returns. Write real semantics, not the parameter name restated in
@@ -211,6 +222,12 @@ Example: https://example.com/pricing"*, never *"The url."*
 FastMCP trap: pydantic omits `required` when every parameter has a default, so
 **S003 cannot be fixed by editing the signature** — it needs the post-registration
 pass in `references/fix-patterns.md`, which is proven to clear it.
+
+**Behaviour (additive, needs a build and a test):** S009 (a `limit`/cursor param with a
+default that keeps today's output), P010 when no output cap exists yet, and C005 (error
+messages that name the closest valid value). `references/fix-patterns.md` has the
+shapes. Default `limit` to the current behaviour's size or larger, or existing callers
+silently get less.
 
 **Expect the token score to fall.** Real descriptions cost real tokens, and a server
 can pick up a fresh T001 as `desc` goes to 100. Report both numbers; do not trim good
@@ -274,8 +291,12 @@ Offer, do not run:
   the per-tool exceptions, and `$MCPLINT check tools.json --clients <targeted> --severity
   error` (exit 1 on errors). Commit the exceptions with their reasons.
 - **`--probe`** (stdio only) — calls tools with invalid arguments to grade error
-  quality (C003, C004). **It really calls them**, so on a server that drives a
-  browser, filesystem, or database this has real side effects. Get explicit consent.
+  quality (C003, C004) and "did you mean" hints (C005). **It really calls them**: `{}`
+  to tools with required params; a misspelled enum value to tools not marked
+  destructive (other required params get schema-minimal values); and, on read-only
+  tools, a documented name as a control call before its misspelling. A server that does
+  not validate executes those calls, so on a server that drives a browser, filesystem,
+  or database this has real side effects. Get explicit consent.
 - **`--eval`** — live model test of tool selection and refusal. Needs
   `ANTHROPIC_API_KEY`, or `--eval-base-url` plus `MCPLINT_EVAL_API_KEY`/`OPENAI_API_KEY`
   for an OpenAI-compatible endpoint. Costs pennies. This is the only way to measure the

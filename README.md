@@ -11,8 +11,9 @@ re-scans:
 
 - a fork of [`mcpgrade`](https://github.com/tenglidev/mcpgrade),
   [`coffeegrind123/mcpgrade`](https://github.com/coffeegrind123/mcpgrade) — agent
-  usability, with per-tool exceptions, server instructions/resources/prompts, and a
-  code-mode profile for servers built on a code tool, a batch tool and a searchable API;
+  usability, with per-tool exceptions, server instructions/resources/prompts, a
+  code-mode profile for servers built on a code tool, a batch tool and a searchable API,
+  measured client limits, output-size checks, and a "did you mean" probe;
 - [`mcp-lint`](https://www.npmjs.com/package/mcp-lint) — which clients accept the schemas.
 
 ## Install

@@ -1,10 +1,10 @@
-# mcpgrade rule reference (fork v0.5.0-fork.4)
+# mcpgrade rule reference (fork v0.5.0-fork.5)
 
 Load this when you need to explain a specific finding precisely, or decide whether a
 rule is worth fixing on a given server. Client-compatibility rules (mcp-lint) are in
 `mcp-lint.md`.
 
-The skill pins the fork `github:coffeegrind123/mcpgrade#v0.5.0-fork.4` (upstream
+The skill pins the fork `github:coffeegrind123/mcpgrade#v0.5.0-fork.5` (upstream
 `mcpgrade@0.4.0` plus the rules below marked *fork*). Regenerate after any version bump —
 rule IDs and severities are not stable across versions:
 
@@ -51,10 +51,12 @@ leverage per hour — the whole point of the ruleset.
 | **D006** | warn | Two descriptions nearly identical | The model cannot tell the tools apart, so it picks by coin-flip. |
 | **D007** | info | Description doesn't state the return value | Breaks multi-step planning: the model can't tell what it will hold after the call. |
 | **I001** *fork* | warn | No server instructions on a server with 5+ tools, or any resources/prompts | Nothing tells the model where to start or how the parts fit; most clients never surface resources or prompts on their own. |
-| **I002** *fork* | warn | Instructions over 4,096 characters | Claude Code keeps only the first 4,096; the rest never reaches the model. |
+| **I002** *fork* | warn | Instructions longer than the client keeps (4,096) | Claude Code keeps only the first 4,096; the rest never reaches the model. The finding quotes where the cut lands. |
+| **D008** *fork* | warn | Tool description longer than the client keeps (4,096) | Claude Code cuts a directly sent description at 4,096 (through tool search it arrives whole). The end — often the "returns" or "don't use for" part — is lost. |
 
 I001/I002 are scored under `desc`. They never fire on a snapshot file that did not
-capture instructions (unknown is not the same as none).
+capture instructions (unknown is not the same as none). Parameter descriptions are never
+cut, which makes them the place to move overflow from a D008 description.
 
 **Fix shape.** Tool description answers three questions — what it does, when to use
 it, what it returns. Parameter description gives meaning, format, and one concrete
@@ -93,6 +95,7 @@ reference in the same pass.
 | **S006** | warn | Schema nested too deep |
 | **S007** | warn | Too many parameters on one tool |
 | **S008** | info | Complex parameter carries no example (not reported where D004 already flags the parameter: one defect, one charge) |
+| **S009** *fork* | warn | A list tool (`list_*`/`search_*`/`find_*`/`query*`, a "returns all/matching ..." description, or an array output schema on a non-writing tool) takes no `limit`/`max_*`/`page_size`/`top_k`/`cursor`/`offset`/`page` and states no cap. One large result floods the context and the model cannot ask for less. Code tools get P010 instead in code-mode. |
 
 **Fix shape.** Declare `required` explicitly — an empty array is valid and is the
 point. Move any fixed value set out of prose into `enum`, where the model cannot
@@ -123,6 +126,7 @@ tax, not a one-time cost.
 | **T003** | warn | Repeated boilerplate across descriptions |
 | **T004** | info | Too many tools in one server (suggested max 25) |
 | **T005** *fork* | info | 15+ tools and no code or batch tool; replaces T004 when both fire |
+| **T006** *fork* | info | Tool text (each description plus a copy of the instructions) past a 64 KB client budget; names the tools a client hiding them alphabetically would drop. From a third-party report about ChatGPT, not measured, hence info. |
 
 **Watch for the inversion:** an undocumented server scores *well* on tokens precisely
 because it is undocumented. A 100 here next to a 0 in `desc` is not a strength — it is
@@ -149,6 +153,8 @@ code, batch and search tools, not the whole catalog.
 | **P007** | warn | Batch tool doesn't state its size limit (`maxItems`) or how to refer to earlier results |
 | **P008** | info | A writing code/batch tool takes no idempotency key |
 | **P009** | info | A writing code tool has no read-only mode (and no read-only sibling) |
+| **P010** *fork* | warn | Code tool states limits but none on its output size or what truncation looks like (not charged on top of P003) |
+| **P011** *fork* | info | Nothing gives the order of work (search → inspect → run): neither the instructions nor the code/batch tool's own text. Quiet when P005 fired or there are no instructions. |
 
 ## Exceptions and reach (fork)
 
@@ -165,6 +171,21 @@ stale. Prefer this to `disable`, which hides the same problem in every other too
 Every report shows the catalog's tokens per request. With `"apiOperations": <n>` declared
 it also shows operations reachable per 1k catalog tokens — not scored.
 
+## Client limits (fork)
+
+I002, D008 and T006 grade against what a client keeps, which moves between client
+versions. Defaults, measured on Claude Code 2.1.346 by capturing its API requests:
+
+| Text | Tool search on (default) | Tool search off |
+|---|---|---|
+| Server instructions | cut at 4,096 | cut at 4,096 |
+| Tool description | whole | cut at 4,096 |
+| Parameter description | whole | whole |
+
+Override per target client in `.mcpgraderc.json`:
+`{"clientLimits": {"instructionsChars": 4096, "descriptionChars": 4096, "toolTextBudgetBytes": 65536}}`.
+The fork's `scripts/client-limits/run.mjs` re-measures Claude Code.
+
 ## Probe-only rules (`--probe`)
 
 Only fire under `--probe`, which **calls your tools with deliberately invalid
@@ -174,10 +195,19 @@ database — get explicit consent first.
 | Rule | Sev | What it means |
 |---|---|---|
 | **C003** | warn | Error messages non-actionable |
-| **C004** | error | Schema declared but not enforced at runtime |
+| **C004** | error | Schema declared but not enforced at runtime (also: a misspelled enum value was accepted) |
+| **C005** *fork* | warn | A near-miss value was rejected without naming the right one ("did you mean") |
+
+C005 sends one misspelled value per tool (one adjacent swap: `markdown` → `markdwon`):
+an enum value to tools not marked `destructiveHint` and not code/batch tools, with other
+required params at schema-minimal values (tools needing a free string are skipped); and
+on `readOnlyHint` tools a documented name (from `examples`, `default` or an "e.g."),
+sent only after the real name succeeds as a control. The finding quotes the error.
 
 **Fix shape.** An error must name the offending parameter and what was wrong with it,
-so the model can self-correct in one turn instead of retrying blindly or giving up.
+so the model can self-correct in one turn instead of retrying blindly or giving up. For
+a value from a fixed or known set, name the closest valid one: `Unknown format
+"markdwon". Did you mean "markdown"?`
 
 ## What static analysis cannot see
 
